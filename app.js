@@ -753,6 +753,7 @@ function initApp() {
     clPlaceId = null;
     clVisitId = null;
     clStatusSel.value = "spotta";
+    checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
     setChecklistLinkedNotes("");
     checklistMsg.classList.add("hidden");
@@ -760,6 +761,10 @@ function initApp() {
     setTimeout(() => companyInput.focus(), 50);
   }
   document.getElementById("addCompanyBtn").addEventListener("click", openNewCompanyForm);
+  // While filling a new company, keep the linked diary-note list in sync with the typed name
+  companyInput.addEventListener("input", () => {
+    if (typeof refreshChecklistNotesList === "function") refreshChecklistNotesList();
+  });
 
   // Reopen an existing company to edit its info + change its stage
   function openCompanyForEdit(v) {
@@ -771,6 +776,7 @@ function initApp() {
     f.address.value = shortAddress(v.address || "");
     f.contact.value = v.contact || "";
     f.email.value = emailsOf(v).join(", ");
+    f.visitDate.value = v.visitDate || todayISO();
     f.notes.value = v.notes || "";
     setChecklistMaterials(v.materials);
     f.hasForklift.checked = !!v.hasForklift;
@@ -806,12 +812,13 @@ function initApp() {
     const email = emails[0] || ""; // keep primary in legacy field for back-compat
     const contact = f.contact.value.trim();
     const status = clStatusSel.value || "spotta";
+    const visitDate = f.visitDate.value || todayISO();
     const wasEdit = !!clPlaceId;
     const oldPlace = clPlaceId ? places.find((p) => p.id === clPlaceId) : null;
     // one entity: the map pin holds everything (company = pin)
     const placeData = {
       name: company || address || "Untitled",
-      address, status, notes, email, emails, contact, materials,
+      address, status, notes, email, emails, contact, materials, visitDate,
       hasForklift: f.hasForklift.checked,
       lat: clLat, lng: clLng,
       updatedAt: serverTimestamp(),
@@ -820,7 +827,7 @@ function initApp() {
       if (clPlaceId) {
         await updateDoc(doc(db, "places", clPlaceId), placeData);
       } else {
-        await addDoc(placesCol, { ...placeData, visitDate: todayISO(), createdAt: serverTimestamp() });
+        await addDoc(placesCol, { ...placeData, createdAt: serverTimestamp() });
       }
       const stageLabel = STATUS_LABEL[status] || status;
       const gotCustomer = status === "customer" && (!wasEdit || (oldPlace && oldPlace.status !== "customer"));
@@ -857,7 +864,9 @@ function initApp() {
     clPlaceId = null;
     clVisitId = null;
     clStatusSel.value = "spotta";
+    checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
+    setChecklistLinkedNotes("");
     checklistMsg.classList.add("hidden");
   });
 
@@ -1777,13 +1786,132 @@ function initApp() {
     return box;
   }
 
-  // Fill the linked-notes area at the bottom of the "Sjá nánar" detail view
+  // Dagbók-note composer + list inside the company form ("Sjá nánar" / "Nýtt").
+  // Lets you log a diary note straight onto the company, with a date you can set,
+  // and shows every diary entry filed under that company.
+  let clNoteAuthor = "Elvar"; // default author for the in-form diary composer
   function setChecklistLinkedNotes(name) {
     const box = document.getElementById("checklistLinkedNotes");
     if (!box) return;
     box.innerHTML = "";
-    const el = buildLinkedNotesEl(name);
-    if (el) box.appendChild(el);
+    const section = document.createElement("div");
+    section.className = "cl-notes";
+
+    const head = document.createElement("div");
+    head.className = "cl-notes-head";
+    head.id = "clNotesHead";
+    section.appendChild(head);
+
+    // ----- Composer -----
+    const comp = document.createElement("div");
+    comp.className = "cl-note-input";
+    const auth = document.createElement("div");
+    auth.className = "note-authors";
+    NOTE_AUTHORS.forEach((a) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "note-author-btn" + (a === clNoteAuthor ? " active" : "");
+      b.textContent = a;
+      b.style.setProperty("--author-c", AUTHOR_COLOR[a]);
+      b.addEventListener("click", () => {
+        clNoteAuthor = a;
+        auth.querySelectorAll(".note-author-btn").forEach((x) => x.classList.toggle("active", x === b));
+      });
+      auth.appendChild(b);
+    });
+    comp.appendChild(auth);
+
+    const ta = document.createElement("textarea");
+    ta.className = "cl-note-text";
+    ta.rows = 2;
+    ta.placeholder = "Skrifaðu dagbókarfærslu…";
+    comp.appendChild(ta);
+
+    const row = document.createElement("div");
+    row.className = "cl-note-row";
+    const date = document.createElement("input");
+    date.type = "date";
+    date.className = "cl-note-date";
+    date.value = todayISO();
+    date.title = "Dagsetning færslunnar";
+    row.appendChild(date);
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "btn primary small";
+    add.textContent = "Bæta við dagbók";
+    add.addEventListener("click", async () => {
+      const text = ta.value.trim();
+      const company = checklistForm.company.value.trim();
+      if (!text) return;
+      if (!company) { alert("Skrifaðu nafn fyrirtækis fyrst svo færslan tengist því."); return; }
+      const t = date.value ? new Date(date.value + "T12:00:00").getTime() : Date.now();
+      try {
+        await addDoc(notesCol, { text, company, author: clNoteAuthor, t, ts: serverTimestamp() });
+        ta.value = "";
+        date.value = todayISO();
+      } catch (e) { alert("Tókst ekki að vista: " + e.message); }
+    });
+    row.appendChild(add);
+    comp.appendChild(row);
+    section.appendChild(comp);
+
+    // ----- Existing entries (filled by refreshChecklistNotesList) -----
+    const list = document.createElement("div");
+    list.className = "cl-notes-list";
+    list.id = "clNotesList";
+    section.appendChild(list);
+
+    box.appendChild(section);
+    refreshChecklistNotesList();
+  }
+
+  // Re-render just the header + list of diary entries for the company currently in the form.
+  // Kept separate from the composer so live updates never wipe a draft you're typing.
+  function refreshChecklistNotesList() {
+    const head = document.getElementById("clNotesHead");
+    const list = document.getElementById("clNotesList");
+    if (!head || !list) return;
+    const name = checklistForm.company.value.trim();
+    const notes = name ? notesForCompany(name) : [];
+    head.textContent = "📝 Dagbókarfærslur" + (notes.length ? " (" + notes.length + ")" : "");
+    list.innerHTML = "";
+    if (!notes.length) {
+      const empty = document.createElement("p");
+      empty.className = "cl-notes-empty muted";
+      empty.textContent = name ? "Engar dagbókarfærslur enn fyrir þetta fyrirtæki." : "Skrifaðu nafn fyrirtækis til að tengja dagbókarfærslur.";
+      list.appendChild(empty);
+      return;
+    }
+    for (const n of notes) {
+      const item = document.createElement("div");
+      item.className = "linked-note";
+      const meta = document.createElement("div");
+      meta.className = "linked-note-meta";
+      meta.textContent = fmtDateTime(n.t);
+      if (n.author) {
+        const who = document.createElement("span");
+        who.className = "note-author-badge";
+        who.textContent = n.author;
+        who.style.background = AUTHOR_COLOR[n.author] || "#64748b";
+        meta.appendChild(who);
+      }
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "cl-note-del";
+      del.textContent = "×";
+      del.title = "Eyða";
+      del.addEventListener("click", async () => {
+        if (!confirm("Eyða þessari dagbókarfærslu?")) return;
+        try { await deleteDoc(doc(db, "diary_notes", n.id)); } catch (e) { alert(e.message); }
+      });
+      meta.appendChild(del);
+      const body = document.createElement("div");
+      body.className = "linked-note-body";
+      body.textContent = n.text || "";
+      item.appendChild(meta);
+      item.appendChild(body);
+      list.appendChild(item);
+    }
   }
 
   onSnapshot(notesCol, (snap) => {
@@ -1791,6 +1919,8 @@ function initApp() {
     renderNotes();
     renderCompanies();   // so linked notes show on company cards
     renderMarkers();     // so linked notes show in map popups
+    const clView = document.getElementById("checklistView");
+    if (clView && !clView.classList.contains("hidden")) refreshChecklistNotesList();
   }, (e) => console.error("notes sync:", e));
 
   onSnapshot(activityCol, (snap) => {

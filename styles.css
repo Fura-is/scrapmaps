@@ -539,6 +539,33 @@ body.has-followup .view { top: 90px; }
 .linked-notes-popup { max-height: 150px; overflow-y: auto; margin-top: 8px; }
 .linked-notes-popup .linked-note { background: #f1f5f9; }
 
+/* Diary-note composer + list inside the company form */
+.cl-notes { margin-top: 6px; border-top: 1px dashed var(--line); padding-top: 14px; }
+.cl-notes-head { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
+.cl-note-input {
+  background: #f8fafc; border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; margin-bottom: 12px;
+}
+.cl-note-input .note-authors { margin-bottom: 8px; }
+.cl-note-text {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 15px; font-family: inherit;
+  border: 1px solid var(--line); border-radius: 10px; resize: vertical; background: #fff; color: var(--text);
+}
+.cl-note-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.cl-note-date {
+  flex: 0 0 auto; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+  font-family: inherit; font-size: 14px; background: #fff; color: var(--text);
+}
+.cl-note-row .btn { margin-left: auto; }
+.cl-notes-list .linked-note { position: relative; background: #f8fafc; border-radius: 8px; padding: 8px 32px 8px 10px; margin-bottom: 6px; }
+.cl-notes-list .linked-note-meta { display: flex; align-items: center; gap: 6px; }
+.cl-note-del {
+  position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; margin-left: auto;
+  border: none; background: #eef2f7; border-radius: 7px; font-size: 16px; line-height: 1;
+  color: var(--muted); cursor: pointer;
+}
+.cl-notes-empty { font-size: 13px; margin: 2px 0 0; }
+
 /* ---------- Símaskrá (phonebook) ---------- */
 .phonebook-toggle { cursor: pointer; user-select: none; }
 .pb-caret { font-size: 12px; color: var(--muted); }
