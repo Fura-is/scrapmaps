@@ -837,6 +837,7 @@ function initApp() {
         if (oldPlace && (oldPlace.notes || "") !== notes) ch.push("athugasemdir");
         if (oldPlace && emailsOf(oldPlace).join(",") !== emails.join(",")) ch.push("email");
         if (oldPlace && (oldPlace.contact || "") !== contact) ch.push("tengilið");
+        if (oldPlace && (oldPlace.visitDate || "") !== visitDate) ch.push(`📅 dagsetning → ${formatDate(visitDate)}`);
         logActivity(`✏️ ${company || "fyrirtæki"} — ${ch.length ? ch.join(", ") : "uppfært"} (staða: ${stageLabel})`, gotCustomer ? "new_customer" : null);
       } else {
         logActivity(`➕ Nýtt fyrirtæki: ${company || address || "án nafns"} — ${stageLabel}`, gotCustomer ? "new_customer" : null);
