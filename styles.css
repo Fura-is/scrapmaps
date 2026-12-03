@@ -106,7 +106,7 @@ html, body { margin: 0; height: 100%; font-family: -apple-system, BlinkMacSystem
 .sheet-handle { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 6px auto 10px; }
 #sheet h2 { margin: 0 0 12px; font-size: 18px; }
 #sheet label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 12px; }
-#sheet input, #sheet select, #sheet textarea {
+#sheet input:not([type="checkbox"]), #sheet select, #sheet textarea {
   display: block; width: 100%; margin-top: 5px; padding: 11px 12px;
   font-size: 16px; border: 1px solid var(--line); border-radius: 10px;
   font-family: inherit; color: var(--text); background: #fff;
