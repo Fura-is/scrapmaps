@@ -168,7 +168,14 @@ function initApp() {
     if (v.status === "hringras" || v.status === "malmar") return [v.status];
     return [];
   }
-  function competitorNames(v) { return competitorsOf(v).map((c) => COMPETITORS[c]); }
+  // Free-text "Annað" competitor (one custom name per place).
+  function competitorOtherOf(v) { return (v && typeof v.competitorOther === "string") ? v.competitorOther.trim() : ""; }
+  function competitorNames(v) {
+    const names = competitorsOf(v).map((c) => COMPETITORS[c]);
+    const other = competitorOtherOf(v);
+    if (other) names.push(other);
+    return names;
+  }
   // Read/write a set of competitor checkboxes by CSS selector.
   function readComps(selector) {
     return Array.from(document.querySelectorAll(selector)).filter((c) => c.checked).map((c) => c.value);
@@ -176,6 +183,30 @@ function initApp() {
   function writeComps(selector, arr) {
     const set = new Set(arr || []);
     document.querySelectorAll(selector).forEach((c) => { c.checked = set.has(c.value); });
+  }
+  // Wire an "Annað" checkbox to its free-text field: show the text box when ticked.
+  function wireCompOther(boxId, textId) {
+    const box = document.getElementById(boxId);
+    const txt = document.getElementById(textId);
+    if (!box || !txt) return;
+    const sync = () => { txt.classList.toggle("hidden", !box.checked); if (box.checked) txt.focus(); };
+    box.addEventListener("change", sync);
+  }
+  // Read the free-text "Annað" value (only counts when its box is ticked).
+  function readCompOther(boxId, textId) {
+    const box = document.getElementById(boxId);
+    const txt = document.getElementById(textId);
+    return (box && box.checked && txt) ? txt.value.trim() : "";
+  }
+  // Prefill the "Annað" box + text from a saved place.
+  function writeCompOther(boxId, textId, other) {
+    const box = document.getElementById(boxId);
+    const txt = document.getElementById(textId);
+    if (!box || !txt) return;
+    const val = (other || "").trim();
+    box.checked = !!val;
+    txt.value = val;
+    txt.classList.toggle("hidden", !val);
   }
 
   // OSM labels the capital area by formal municipality ("Hafnarfjarðarkaupstaður");
@@ -250,6 +281,7 @@ function initApp() {
     if (sheetCompetitorWrap) sheetCompetitorWrap.classList.toggle("hidden", !SAMK_STATUSES.includes(fStatus.value));
   }
   fStatus.addEventListener("change", syncSheetCompetitor);
+  wireCompOther("sheetCompOther", "sheetCompOtherText");
   const fNotes = document.getElementById("f_notes");
   const deleteBtn = document.getElementById("deleteBtn");
   const listPanel = document.getElementById("listPanel");
@@ -390,6 +422,7 @@ function initApp() {
     fAddress.value = address;
     fStatus.value = "spotta";
     writeComps(".sheet-comp", []);
+    writeCompOther("sheetCompOther", "sheetCompOtherText", "");
     syncSheetCompetitor();
     fNotes.value = "";
     deleteBtn.classList.add("hidden");
@@ -408,6 +441,7 @@ function initApp() {
     const legacyStatus = { visit: "spotta", hringras: "samkeppni", malmar: "samkeppni" };
     fStatus.value = legacyStatus[p.status] || p.status || "spotta";
     writeComps(".sheet-comp", competitorsOf(p));
+    writeCompOther("sheetCompOther", "sheetCompOtherText", competitorOtherOf(p));
     syncSheetCompetitor();
     fNotes.value = p.notes || "";
     deleteBtn.classList.remove("hidden");
@@ -430,6 +464,7 @@ function initApp() {
       address: fAddress.value.trim(),
       status: fStatus.value,
       competitors: SAMK_STATUSES.includes(fStatus.value) ? readComps(".sheet-comp") : [],
+      competitorOther: SAMK_STATUSES.includes(fStatus.value) ? readCompOther("sheetCompOther", "sheetCompOtherText") : "",
       notes: fNotes.value.trim(),
       lng: Number(sheet.dataset.lng),
       lat: Number(sheet.dataset.lat),
@@ -744,6 +779,7 @@ function initApp() {
     if (clCompetitorWrap) clCompetitorWrap.classList.toggle("hidden", !isSamk);
   }
   clStatusSel.addEventListener("change", syncCompetitorField);
+  wireCompOther("clCompOther", "clCompOtherText");
   const clLocStatus = document.getElementById("clLocStatus");
   let clLat = null, clLng = null;
   let clPlaceId = null; // set when the form was opened from an existing pin
@@ -802,6 +838,7 @@ function initApp() {
     clVisitId = null;
     clStatusSel.value = "spotta";
     writeComps(".cl-comp", []);
+    writeCompOther("clCompOther", "clCompOtherText", "");
     syncCompetitorField();
     checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
@@ -838,6 +875,7 @@ function initApp() {
     }
     clStatusSel.value = legacyMap[v.status] || v.status || "spotta";
     writeComps(".cl-comp", competitorsOf(v));
+    writeCompOther("clCompOther", "clCompOtherText", competitorOtherOf(v));
     syncCompetitorField();
     if (checklistTitle) checklistTitle.textContent = "Sjá nánar";
     setChecklistLinkedNotes(v.company || v.name);
@@ -865,13 +903,14 @@ function initApp() {
     const contact = f.contact.value.trim();
     const status = clStatusSel.value || "spotta";
     const competitors = SAMK_STATUSES.includes(status) ? readComps(".cl-comp") : [];
+    const competitorOther = SAMK_STATUSES.includes(status) ? readCompOther("clCompOther", "clCompOtherText") : "";
     const visitDate = f.visitDate.value || todayISO();
     const wasEdit = !!clPlaceId;
     const oldPlace = clPlaceId ? places.find((p) => p.id === clPlaceId) : null;
     // one entity: the map pin holds everything (company = pin)
     const placeData = {
       name: company || address || "Untitled",
-      address, status, notes, email, emails, contact, materials, visitDate, competitors,
+      address, status, notes, email, emails, contact, materials, visitDate, competitors, competitorOther,
       hasForklift: f.hasForklift.checked,
       lat: clLat, lng: clLng,
       updatedAt: serverTimestamp(),
@@ -891,8 +930,10 @@ function initApp() {
         if (oldPlace && emailsOf(oldPlace).join(",") !== emails.join(",")) ch.push("email");
         if (oldPlace && (oldPlace.contact || "") !== contact) ch.push("tengilið");
         if (oldPlace && (oldPlace.visitDate || "") !== visitDate) ch.push(`📅 dagsetning → ${formatDate(visitDate)}`);
-        if (oldPlace && competitorsOf(oldPlace).slice().sort().join(",") !== competitors.slice().sort().join(",")) {
-          ch.push(`samkeppni → ${competitors.map((c) => COMPETITORS[c]).join(", ") || "ótilgreint"}`);
+        if (oldPlace && (competitorsOf(oldPlace).slice().sort().join(",") !== competitors.slice().sort().join(",") || competitorOtherOf(oldPlace) !== competitorOther)) {
+          const names = competitors.map((c) => COMPETITORS[c]);
+          if (competitorOther) names.push(competitorOther);
+          ch.push(`samkeppni → ${names.join(", ") || "ótilgreint"}`);
         }
         logActivity(`✏️ ${company || "fyrirtæki"} — ${ch.length ? ch.join(", ") : "uppfært"} (staða: ${stageLabel})`, gotCustomer ? "new_customer" : null);
       } else {
@@ -907,6 +948,7 @@ function initApp() {
       clVisitId = null;
       clStatusSel.value = "spotta";
       writeComps(".cl-comp", []);
+      writeCompOther("clCompOther", "clCompOtherText", "");
       syncCompetitorField();
       if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
       setTimeout(() => { checklistMsg.classList.add("hidden"); showView("companies"); }, 1200);
@@ -924,6 +966,7 @@ function initApp() {
     clVisitId = null;
     clStatusSel.value = "spotta";
     writeComps(".cl-comp", []);
+    writeCompOther("clCompOther", "clCompOtherText", "");
     syncCompetitorField();
     checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
