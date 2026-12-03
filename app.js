@@ -142,12 +142,12 @@ function initApp() {
     bidpost: "🟡 ⏳ Búið að senda (bíð eftir svari)",
     customer: "🟢 5 · Nýr kúnni",
     done: "🔴 Búið / ekki áhugi",
-    samkeppni: "🟠 Samkeppni (Hring/Málma)",
+    samkeppni: "🟠 Samkeppni",
     fura: "🔵 Fura (okkar)",
     // legacy values kept so old pins still render correctly
     visit: "⚪ 1 · Spotta",
-    hringras: "🟠 Samkeppni (Hring/Málma)",
-    malmar: "🟠 Samkeppni (Hring/Málma)",
+    hringras: "🟠 Samkeppni",
+    malmar: "🟠 Samkeppni",
   };
   const MARKER_LETTER = { fura: "F" };
 

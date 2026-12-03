@@ -367,7 +367,7 @@ body.has-followup .view { top: 90px; }
 .loc-status { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
 .loc-status.ok  { color: var(--customer); font-weight: 600; }
 .loc-status.err { color: var(--done); font-weight: 600; }
-#cl_status {
+#cl_status, #cl_competitor {
   display: block; width: 100%; margin-top: 5px; padding: 11px 12px;
   font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--text);
 }
