@@ -425,6 +425,17 @@ body.has-followup .view { top: 90px; }
 }
 .cfilter.active { background: var(--visit); color: #fff; border-color: var(--visit); }
 
+/* Samkeppni subcategory row */
+.companies-subfilter {
+  display: flex; gap: 6px; margin: -6px 0 14px; flex-wrap: wrap;
+  padding: 8px 10px; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px;
+}
+.csub {
+  background: #fff; border: 1px solid #fed7aa; border-radius: 999px;
+  padding: 5px 11px; font-size: 12px; font-weight: 600; cursor: pointer; color: #b45309; white-space: nowrap;
+}
+.csub.active { background: #ea580c; color: #fff; border-color: #ea580c; }
+
 .company-card {
   background: #fff;
   border: 1px solid var(--line);

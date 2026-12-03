@@ -150,6 +150,16 @@
           </select>
         </label>
 
+        <label id="clCompetitorWrap" class="hidden">Hvaða samkeppni
+          <select id="cl_competitor">
+            <option value="">— veldu —</option>
+            <option value="terra">Terra</option>
+            <option value="hringras">Hringrás</option>
+            <option value="malmar">Málmar</option>
+            <option value="gamafelag">Íslenska Gámafélagið</option>
+          </select>
+        </label>
+
         <label>Tengill
           <input name="contact" type="text" placeholder="Nafn tengiliðs" />
         </label>
@@ -225,6 +235,13 @@
         <button class="cfilter" data-cfilter="done">🔴 Búið</button>
         <button class="cfilter" data-cfilter="samkeppni">🟠 Samkeppni</button>
         <button class="cfilter" data-cfilter="fura">🔵 Fura</button>
+      </div>
+      <div id="samkeppniSub" class="companies-subfilter hidden">
+        <button class="csub active" data-csub="all">Allt</button>
+        <button class="csub" data-csub="terra">Terra</button>
+        <button class="csub" data-csub="hringras">Hringrás</button>
+        <button class="csub" data-csub="malmar">Málmar</button>
+        <button class="csub" data-csub="gamafelag">Íslenska Gámafélagið</button>
       </div>
       <p id="companiesEmpty" class="muted hidden">Engin fyrirtæki enn. Smelltu á ＋ Nýtt til að bæta við.</p>
       <div id="companiesList"></div>

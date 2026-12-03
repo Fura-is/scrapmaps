@@ -151,6 +151,20 @@ function initApp() {
   };
   const MARKER_LETTER = { fura: "F" };
 
+  // Samkeppni subcategories (which competitor a samkeppni pin belongs to)
+  const COMPETITORS = {
+    terra: "Terra",
+    hringras: "Hringrás",
+    malmar: "Málmar",
+    gamafelag: "Íslenska Gámafélagið",
+  };
+  // Resolve a place's competitor: explicit field, else inferred from legacy status.
+  function competitorOf(v) {
+    if (v && v.competitor && COMPETITORS[v.competitor]) return v.competitor;
+    if (v && (v.status === "hringras" || v.status === "malmar")) return v.status;
+    return "";
+  }
+
   // OSM labels the capital area by formal municipality ("Hafnarfjarðarkaupstaður");
   // map the postcode to the everyday town name people actually use.
   const POSTCODE_TOWN = {
@@ -540,6 +554,7 @@ function initApp() {
   let visits = [];
   let companiesSort = "newest";
   let companiesFilter = "all";
+  let competitorFilter = "all"; // active subcategory under Samkeppni
 
   // Companies is a list-view of the SAME map pins (single source of truth).
   function companyRows() {
@@ -696,6 +711,14 @@ function initApp() {
 
   // ----- Location capture for the new-company form -----
   const clStatusSel = document.getElementById("cl_status");
+  const clCompetitorSel = document.getElementById("cl_competitor");
+  const clCompetitorWrap = document.getElementById("clCompetitorWrap");
+  // Show the "which competitor" picker only when the stage is Samkeppni.
+  function syncCompetitorField() {
+    const isSamk = ["samkeppni", "hringras", "malmar"].includes(clStatusSel.value);
+    if (clCompetitorWrap) clCompetitorWrap.classList.toggle("hidden", !isSamk);
+  }
+  clStatusSel.addEventListener("change", syncCompetitorField);
   const clLocStatus = document.getElementById("clLocStatus");
   let clLat = null, clLng = null;
   let clPlaceId = null; // set when the form was opened from an existing pin
@@ -753,6 +776,8 @@ function initApp() {
     clPlaceId = null;
     clVisitId = null;
     clStatusSel.value = "spotta";
+    if (clCompetitorSel) clCompetitorSel.value = "";
+    syncCompetitorField();
     checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
     setChecklistLinkedNotes("");
@@ -787,6 +812,8 @@ function initApp() {
       clearClLocation();
     }
     clStatusSel.value = legacyMap[v.status] || v.status || "spotta";
+    if (clCompetitorSel) clCompetitorSel.value = competitorOf(v);
+    syncCompetitorField();
     if (checklistTitle) checklistTitle.textContent = "Sjá nánar";
     setChecklistLinkedNotes(v.company || v.name);
     suggestionsBox.classList.add("hidden");
@@ -812,13 +839,14 @@ function initApp() {
     const email = emails[0] || ""; // keep primary in legacy field for back-compat
     const contact = f.contact.value.trim();
     const status = clStatusSel.value || "spotta";
+    const competitor = ["samkeppni", "hringras", "malmar"].includes(status) ? (clCompetitorSel ? clCompetitorSel.value : "") : "";
     const visitDate = f.visitDate.value || todayISO();
     const wasEdit = !!clPlaceId;
     const oldPlace = clPlaceId ? places.find((p) => p.id === clPlaceId) : null;
     // one entity: the map pin holds everything (company = pin)
     const placeData = {
       name: company || address || "Untitled",
-      address, status, notes, email, emails, contact, materials, visitDate,
+      address, status, notes, email, emails, contact, materials, visitDate, competitor,
       hasForklift: f.hasForklift.checked,
       lat: clLat, lng: clLng,
       updatedAt: serverTimestamp(),
@@ -838,6 +866,7 @@ function initApp() {
         if (oldPlace && emailsOf(oldPlace).join(",") !== emails.join(",")) ch.push("email");
         if (oldPlace && (oldPlace.contact || "") !== contact) ch.push("tengilið");
         if (oldPlace && (oldPlace.visitDate || "") !== visitDate) ch.push(`📅 dagsetning → ${formatDate(visitDate)}`);
+        if (oldPlace && competitorOf(oldPlace) !== competitor) ch.push(`samkeppni → ${COMPETITORS[competitor] || "ótilgreint"}`);
         logActivity(`✏️ ${company || "fyrirtæki"} — ${ch.length ? ch.join(", ") : "uppfært"} (staða: ${stageLabel})`, gotCustomer ? "new_customer" : null);
       } else {
         logActivity(`➕ Nýtt fyrirtæki: ${company || address || "án nafns"} — ${stageLabel}`, gotCustomer ? "new_customer" : null);
@@ -850,6 +879,8 @@ function initApp() {
       clPlaceId = null;
       clVisitId = null;
       clStatusSel.value = "spotta";
+      if (clCompetitorSel) clCompetitorSel.value = "";
+      syncCompetitorField();
       if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
       setTimeout(() => { checklistMsg.classList.add("hidden"); showView("companies"); }, 1200);
     } catch (err) {
@@ -865,6 +896,8 @@ function initApp() {
     clPlaceId = null;
     clVisitId = null;
     clStatusSel.value = "spotta";
+    if (clCompetitorSel) clCompetitorSel.value = "";
+    syncCompetitorField();
     checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
     setChecklistLinkedNotes("");
@@ -889,6 +922,21 @@ function initApp() {
       document.querySelectorAll(".cfilter").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       companiesFilter = btn.dataset.cfilter;
+      // Reveal the Samkeppni subcategory row only when that filter is active
+      const sub = document.getElementById("samkeppniSub");
+      if (sub) sub.classList.toggle("hidden", companiesFilter !== "samkeppni");
+      if (companiesFilter !== "samkeppni") {
+        competitorFilter = "all";
+        document.querySelectorAll(".csub").forEach((b) => b.classList.toggle("active", b.dataset.csub === "all"));
+      }
+      renderCompanies();
+    });
+  });
+  document.querySelectorAll(".csub").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".csub").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      competitorFilter = btn.dataset.csub;
       renderCompanies();
     });
   });
@@ -901,6 +949,7 @@ function initApp() {
       } else if (companiesFilter !== "all") {
         if (companiesFilter === "samkeppni") {
           if (!["samkeppni", "hringras", "malmar"].includes(v.status)) return false;
+          if (competitorFilter !== "all" && competitorOf(v) !== competitorFilter) return false;
         } else if (companiesFilter === "spotta") {
           if (!["spotta", "visit"].includes(v.status)) return false;
         } else if (v.status !== companiesFilter) return false;
@@ -936,6 +985,8 @@ function initApp() {
     const stage = document.createElement("div");
     stage.className = "company-stage";
     stage.textContent = STATUS_LABEL[v.status] || v.status || "";
+    const comp = competitorOf(v);
+    if (comp && ["samkeppni", "hringras", "malmar"].includes(v.status)) stage.textContent += " · " + COMPETITORS[comp];
     if (stage.textContent) card.appendChild(stage);
 
     const meta = document.createElement("div");
