@@ -299,6 +299,15 @@ body.has-followup .view { top: 90px; }
   grid-template-columns: repeat(2, 1fr);
   gap: 8px 12px;
 }
+/* Samkeppni competitor picker (shown in both the map sheet and the company form) */
+#checklistForm .comp-fieldset, .comp-fieldset {
+  border: 1px solid #fed7aa; border-radius: 10px;
+  padding: 10px 12px 12px; margin: 0 0 14px; background: #fff7ed;
+}
+#checklistForm .comp-fieldset legend, .comp-fieldset legend {
+  font-size: 13px; font-weight: 600; color: #b45309; padding: 0 6px;
+}
+.comp-fieldset .field-hint { color: #c2763a; }
 .check {
   display: flex !important;
   align-items: center;

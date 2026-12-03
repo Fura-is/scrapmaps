@@ -84,6 +84,16 @@
         </select>
       </label>
 
+      <fieldset id="sheetCompetitorWrap" class="hidden comp-fieldset">
+        <legend>Hvaða samkeppni <span class="field-hint">(má velja fleiri)</span></legend>
+        <div class="checks comp-checks">
+          <label class="check"><input type="checkbox" class="sheet-comp" value="terra" /> Terra</label>
+          <label class="check"><input type="checkbox" class="sheet-comp" value="hringras" /> Hringrás</label>
+          <label class="check"><input type="checkbox" class="sheet-comp" value="malmar" /> Málmar</label>
+          <label class="check"><input type="checkbox" class="sheet-comp" value="gamafelag" /> Íslenska Gámafélagið</label>
+        </div>
+      </fieldset>
+
       <label>Notes
         <textarea id="f_notes" rows="3" placeholder="Who you spoke to, what's left, phone number…"></textarea>
       </label>
@@ -150,15 +160,15 @@
           </select>
         </label>
 
-        <label id="clCompetitorWrap" class="hidden">Hvaða samkeppni
-          <select id="cl_competitor">
-            <option value="">— veldu —</option>
-            <option value="terra">Terra</option>
-            <option value="hringras">Hringrás</option>
-            <option value="malmar">Málmar</option>
-            <option value="gamafelag">Íslenska Gámafélagið</option>
-          </select>
-        </label>
+        <fieldset id="clCompetitorWrap" class="hidden comp-fieldset">
+          <legend>Hvaða samkeppni <span class="field-hint">(má velja fleiri)</span></legend>
+          <div class="checks comp-checks">
+            <label class="check"><input type="checkbox" class="cl-comp" value="terra" /> Terra</label>
+            <label class="check"><input type="checkbox" class="cl-comp" value="hringras" /> Hringrás</label>
+            <label class="check"><input type="checkbox" class="cl-comp" value="malmar" /> Málmar</label>
+            <label class="check"><input type="checkbox" class="cl-comp" value="gamafelag" /> Íslenska Gámafélagið</label>
+          </div>
+        </fieldset>
 
         <label>Tengill
           <input name="contact" type="text" placeholder="Nafn tengiliðs" />
