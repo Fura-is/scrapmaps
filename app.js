@@ -1415,8 +1415,14 @@ function initApp() {
     const subject = "Verðtilboð fyrir málma";
     const body = lines.join("\n");
     // Open directly in Outlook on the web (Microsoft 365 / Fura account) with a
-    // pre-filled draft, instead of handing off to the default mail app via mailto:.
-    const url = `https://outlook.office.com/mail/deeplink/compose?to=${encodeURIComponent(emailsOf(v).join(";"))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    // pre-filled draft. The newer deeplink/compose route stopped honouring the
+    // `body` param for some tenants, so use the classic OWA compose route which
+    // reliably prefills subject + body.
+    const to = encodeURIComponent(emailsOf(v).join(";"));
+    const url = `https://outlook.office.com/owa/?path=/mail/action/compose&to=${to}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    // Copy the body to the clipboard too, so if Outlook ever drops it you can
+    // just paste (Ctrl/Cmd+V) into the draft.
+    try { await navigator.clipboard.writeText(body); } catch (_) {}
     window.open(url, "_blank", "noopener");
     // Note: just opens the draft. Use "Mark as sent" to record + flip map pin.
   }
