@@ -1517,12 +1517,23 @@ function initApp() {
   };
 
   async function composeEmail(v) {
-    // Build the price list in the order the user checked them
+    // Use the per-company prices we recorded where present, otherwise the default
+    // price table. Materials come from what's checked, plus any extra materials
+    // that have a recorded price (e.g. a custom "Kapall").
+    const recorded = {};
+    pricesOf(v).forEach((x) => { if (x.price != null && x.price !== "") recorded[x.mat] = x.price; });
+    const mats = [];
+    (v.materials || []).forEach((m) => { if (!mats.includes(m)) mats.push(m); });
+    Object.keys(recorded).forEach((m) => { if (!mats.includes(m)) mats.push(m); });
+    // Build the price list in that order
     const priceLines = [];
-    for (const m of (v.materials || [])) {
+    for (const m of mats) {
       const info = PRICE_TABLE[m];
       const label = info ? info.label : m;
-      const price = info && info.price != null ? `${info.price} kr/kg.` : "[verð] kr/kg.";
+      let price;
+      if (recorded[m] != null) price = `${recorded[m]} kr/kg.`;        // what we offered them
+      else if (info && info.price != null) price = `${info.price} kr/kg.`; // default
+      else price = "[verð] kr/kg.";
       priceLines.push(`${label}: ${price}`);
     }
     // Always include Blandaðir málmar at the end
