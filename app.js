@@ -780,6 +780,117 @@ function initApp() {
   }
   clStatusSel.addEventListener("change", syncCompetitorField);
   wireCompOther("clCompOther", "clCompOtherText");
+
+  // ----- Per-company material prices (kr/kg we offered / agreed) -----
+  const clPrices = document.getElementById("clPrices");
+  const clPriceAdd = document.getElementById("clPriceAdd");
+  const clPriceNewName = document.getElementById("clPriceNewName");
+  // Read a place's prices as an array of {mat, price} (tolerant of array or map).
+  function pricesOf(v) {
+    if (!v || !v.prices) return [];
+    if (Array.isArray(v.prices)) return v.prices.filter((x) => x && x.mat);
+    if (typeof v.prices === "object") return Object.entries(v.prices).map(([mat, price]) => ({ mat, price }));
+    return [];
+  }
+  // Every material we know: the default price table + anything ever saved on a place.
+  // This is what lets a brand-new material show up as an option for other companies.
+  function knownMaterials() {
+    const set = new Set(Object.keys(PRICE_TABLE));
+    for (const p of places) {
+      pricesOf(p).forEach((x) => set.add(x.mat));
+      (p.materials || []).forEach((m) => set.add(m));
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "is"));
+  }
+  function priceRowMaterials() {
+    return Array.from(clPrices.querySelectorAll(".price-row")).map((r) => r.dataset.mat);
+  }
+  function addPriceRow(mat, price) {
+    mat = (mat || "").trim();
+    if (!mat || priceRowMaterials().includes(mat)) return;
+    const row = document.createElement("div");
+    row.className = "price-row";
+    row.dataset.mat = mat;
+    const name = document.createElement("span");
+    name.className = "price-mat";
+    name.textContent = mat;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.className = "price-val";
+    input.min = "0";
+    input.step = "1";
+    const def = PRICE_TABLE[mat];
+    input.placeholder = (def && def.price != null) ? `sjálfg. ${def.price}` : "kr/kg";
+    if (price != null && price !== "") input.value = price;
+    const unit = document.createElement("span");
+    unit.className = "price-unit";
+    unit.textContent = "kr/kg";
+    const rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "price-rm";
+    rm.textContent = "×";
+    rm.title = "Fjarlægja";
+    rm.addEventListener("click", () => { row.remove(); refreshPriceAddOptions(); });
+    row.append(name, input, unit, rm);
+    clPrices.appendChild(row);
+    refreshPriceAddOptions();
+  }
+  function refreshPriceAddOptions() {
+    const used = new Set(priceRowMaterials());
+    clPriceAdd.innerHTML = "";
+    const head = document.createElement("option");
+    head.value = ""; head.textContent = "＋ Bæta við efni…";
+    clPriceAdd.appendChild(head);
+    knownMaterials().filter((m) => !used.has(m)).forEach((m) => {
+      const o = document.createElement("option");
+      o.value = m; o.textContent = m;
+      clPriceAdd.appendChild(o);
+    });
+    const newO = document.createElement("option");
+    newO.value = "__new__"; newO.textContent = "➕ Nýtt efni…";
+    clPriceAdd.appendChild(newO);
+  }
+  clPriceAdd.addEventListener("change", () => {
+    const val = clPriceAdd.value;
+    clPriceAdd.value = "";
+    if (!val) return;
+    if (val === "__new__") {
+      clPriceNewName.classList.remove("hidden");
+      clPriceNewName.focus();
+      return;
+    }
+    addPriceRow(val, "");
+  });
+  function commitNewMaterial() {
+    const name = clPriceNewName.value.trim();
+    clPriceNewName.value = "";
+    clPriceNewName.classList.add("hidden");
+    if (name) addPriceRow(name, "");
+  }
+  clPriceNewName.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); commitNewMaterial(); }
+    else if (e.key === "Escape") { clPriceNewName.value = ""; clPriceNewName.classList.add("hidden"); }
+  });
+  clPriceNewName.addEventListener("blur", commitNewMaterial);
+  // Fill the rows from a place (default: one empty Járn row for new companies).
+  function setPriceRows(v) {
+    clPrices.innerHTML = "";
+    const rows = pricesOf(v);
+    if (rows.length) rows.forEach((x) => addPriceRow(x.mat, x.price));
+    else addPriceRow("Járn", "");
+    refreshPriceAddOptions();
+  }
+  // Read the rows into an array of {mat, price}, skipping blanks.
+  function readPriceRows() {
+    const out = [];
+    Array.from(clPrices.querySelectorAll(".price-row")).forEach((r) => {
+      const mat = r.dataset.mat;
+      const raw = r.querySelector(".price-val").value.trim();
+      if (mat && raw !== "") out.push({ mat, price: Number(raw) });
+    });
+    return out;
+  }
+
   const clLocStatus = document.getElementById("clLocStatus");
   let clLat = null, clLng = null;
   let clPlaceId = null; // set when the form was opened from an existing pin
@@ -840,6 +951,7 @@ function initApp() {
     writeComps(".cl-comp", []);
     writeCompOther("clCompOther", "clCompOtherText", "");
     syncCompetitorField();
+    setPriceRows(null);
     checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
     setChecklistLinkedNotes("");
@@ -877,6 +989,7 @@ function initApp() {
     writeComps(".cl-comp", competitorsOf(v));
     writeCompOther("clCompOther", "clCompOtherText", competitorOtherOf(v));
     syncCompetitorField();
+    setPriceRows(v);
     if (checklistTitle) checklistTitle.textContent = "Sjá nánar";
     setChecklistLinkedNotes(v.company || v.name);
     suggestionsBox.classList.add("hidden");
@@ -905,12 +1018,13 @@ function initApp() {
     const competitors = SAMK_STATUSES.includes(status) ? readComps(".cl-comp") : [];
     const competitorOther = SAMK_STATUSES.includes(status) ? readCompOther("clCompOther", "clCompOtherText") : "";
     const visitDate = f.visitDate.value || todayISO();
+    const prices = readPriceRows();
     const wasEdit = !!clPlaceId;
     const oldPlace = clPlaceId ? places.find((p) => p.id === clPlaceId) : null;
     // one entity: the map pin holds everything (company = pin)
     const placeData = {
       name: company || address || "Untitled",
-      address, status, notes, email, emails, contact, materials, visitDate, competitors, competitorOther,
+      address, status, notes, email, emails, contact, materials, visitDate, competitors, competitorOther, prices,
       hasForklift: f.hasForklift.checked,
       lat: clLat, lng: clLng,
       updatedAt: serverTimestamp(),
@@ -930,6 +1044,11 @@ function initApp() {
         if (oldPlace && emailsOf(oldPlace).join(",") !== emails.join(",")) ch.push("email");
         if (oldPlace && (oldPlace.contact || "") !== contact) ch.push("tengilið");
         if (oldPlace && (oldPlace.visitDate || "") !== visitDate) ch.push(`📅 dagsetning → ${formatDate(visitDate)}`);
+        {
+          const oldP = pricesOf(oldPlace).map((x) => `${x.mat}:${x.price}`).sort().join(",");
+          const newP = prices.map((x) => `${x.mat}:${x.price}`).sort().join(",");
+          if (oldPlace && oldP !== newP) ch.push(`💰 verð (${prices.map((x) => `${x.mat} ${x.price}`).join(", ") || "hreinsað"})`);
+        }
         if (oldPlace && (competitorsOf(oldPlace).slice().sort().join(",") !== competitors.slice().sort().join(",") || competitorOtherOf(oldPlace) !== competitorOther)) {
           const names = competitors.map((c) => COMPETITORS[c]);
           if (competitorOther) names.push(competitorOther);
@@ -950,6 +1069,7 @@ function initApp() {
       writeComps(".cl-comp", []);
       writeCompOther("clCompOther", "clCompOtherText", "");
       syncCompetitorField();
+      setPriceRows(null);
       if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
       setTimeout(() => { checklistMsg.classList.add("hidden"); showView("companies"); }, 1200);
     } catch (err) {
@@ -968,6 +1088,7 @@ function initApp() {
     writeComps(".cl-comp", []);
     writeCompOther("clCompOther", "clCompOtherText", "");
     syncCompetitorField();
+    setPriceRows(null);
     checklistForm.visitDate.value = todayISO();
     if (checklistTitle) checklistTitle.textContent = "Nýtt fyrirtæki";
     setChecklistLinkedNotes("");
@@ -1102,6 +1223,26 @@ function initApp() {
         mats.appendChild(chip);
       }
       card.appendChild(mats);
+    }
+
+    // Prices we offered/agreed — show them, or flag when they're missing.
+    const priceRows = pricesOf(v);
+    if (priceRows.length) {
+      const pr = document.createElement("div");
+      pr.className = "price-chips";
+      for (const x of priceRows) {
+        const chip = document.createElement("span");
+        chip.className = "price-chip";
+        chip.textContent = `${x.mat}: ${x.price} kr`;
+        pr.appendChild(chip);
+      }
+      card.appendChild(pr);
+    } else if ((v.materials || []).length) {
+      const warn = document.createElement("div");
+      warn.className = "price-missing";
+      warn.textContent = "⚠️ Verð vantar";
+      warn.title = "Engin verð skráð fyrir þetta fyrirtæki";
+      card.appendChild(warn);
     }
 
     if (v.priorities) {
